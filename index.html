@@ -1,0 +1,902 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Under-Eye Tracker</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;   /* "with factor" / main line */
+    --series-2: #008300;   /* "without factor" */
+    --accent: #2a78d6;
+    --accent-ink: #ffffff;
+    --good: #006300;
+    --danger: #d03b3b;
+    --wash: rgba(11,11,11,0.045);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5;
+      --series-2: #008300;
+      --accent: #3987e5;
+      --accent-ink: #ffffff;
+      --good: #0ca30c;
+      --wash: rgba(255,255,255,0.06);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --page: #0d0d0d;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --grid: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5;
+    --series-2: #008300;
+    --accent: #3987e5;
+    --accent-ink: #ffffff;
+    --good: #0ca30c;
+    --wash: rgba(255,255,255,0.06);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  header {
+    padding: 18px 16px 10px;
+    max-width: 640px; margin: 0 auto;
+  }
+  header h1 { margin: 0; font-size: 1.25rem; }
+  header p { margin: 2px 0 0; color: var(--text-muted); font-size: .82rem; }
+
+  main { max-width: 640px; margin: 0 auto; padding: 0 12px; }
+  section { display: none; }
+  section.active { display: block; }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: .95rem; }
+  .hint { color: var(--text-muted); font-size: .8rem; margin: 4px 0 0; }
+
+  label.fieldlabel { display: block; font-size: .82rem; color: var(--text-secondary); margin: 14px 0 6px; font-weight: 600; }
+  label.fieldlabel:first-child { margin-top: 0; }
+
+  input[type="date"], input[type="number"], input[type="text"], textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--page);
+    color: var(--text-primary);
+    font: inherit;
+  }
+  textarea { min-height: 64px; resize: vertical; }
+
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button, .chip {
+    border: 1px solid var(--border);
+    background: var(--page);
+    color: var(--text-primary);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: .85rem;
+    cursor: pointer;
+  }
+  .seg button.on, .chip.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .slider-val {
+    min-width: 44px; text-align: center;
+    font-size: 1.3rem; font-weight: 700;
+  }
+
+  .photo-box {
+    border: 1.5px dashed var(--baseline);
+    border-radius: 12px;
+    min-height: 140px;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 6px;
+    color: var(--text-muted);
+    cursor: pointer;
+    overflow: hidden;
+    position: relative;
+    background: var(--page);
+  }
+  .photo-box img { width: 100%; max-height: 320px; object-fit: contain; display: block; }
+  .photo-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+  .btn {
+    display: inline-block;
+    border: 1px solid var(--border);
+    background: var(--page);
+    color: var(--text-primary);
+    border-radius: 10px;
+    padding: 10px 16px;
+    font: inherit; font-weight: 600;
+    cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); width: 100%; padding: 13px; font-size: 1rem; }
+  .btn.danger { color: var(--danger); }
+  .btn.small { padding: 7px 12px; font-size: .82rem; font-weight: 500; }
+
+  .savedmsg { text-align: center; color: var(--good); font-size: .85rem; height: 1.2em; margin-top: 8px; font-weight: 600; }
+
+  /* tabs */
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface-1);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 10;
+  }
+  nav button {
+    flex: 1; background: none; border: none;
+    padding: 10px 0 8px;
+    font: inherit; font-size: .72rem;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  nav button .ico { font-size: 1.25rem; line-height: 1; }
+  nav button.on { color: var(--accent); font-weight: 700; }
+
+  /* calendar */
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .cal-head h2 { margin: 0; font-size: 1rem; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-dow { text-align: center; font-size: .68rem; color: var(--text-muted); padding: 4px 0; }
+  .cal-cell {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    position: relative;
+    overflow: hidden;
+    background: var(--wash);
+    cursor: pointer;
+    padding: 0;
+    font: inherit;
+    color: var(--text-primary);
+  }
+  .cal-cell.empty { background: none; cursor: default; }
+  .cal-cell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .85; }
+  .cal-cell .dnum {
+    position: absolute; top: 3px; left: 5px;
+    font-size: .7rem; font-weight: 600;
+    z-index: 2;
+  }
+  .cal-cell.has-photo .dnum { color: #fff; text-shadow: 0 0 4px rgba(0,0,0,.8); }
+  .cal-cell .score {
+    position: absolute; bottom: 3px; right: 4px;
+    z-index: 2;
+    font-size: .68rem; font-weight: 700;
+    background: var(--accent); color: var(--accent-ink);
+    border-radius: 999px;
+    min-width: 17px; height: 17px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 4px;
+  }
+  .cal-cell.today { border-color: var(--accent); }
+
+  /* charts */
+  .chart-wrap { overflow-x: auto; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 4px 0 10px; font-size: .78rem; color: var(--text-secondary); }
+  .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  .facbar-row { margin-bottom: 14px; }
+  .facbar-row .fac-name { font-size: .82rem; font-weight: 600; margin-bottom: 4px; }
+  .facbar { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .facbar .track { flex: 1; height: 14px; background: var(--wash); border-radius: 4px; position: relative; }
+  .facbar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; min-width: 2px; }
+  .facbar .val { min-width: 56px; font-size: .78rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .facbar .who { min-width: 62px; font-size: .74rem; color: var(--text-muted); text-align: right; }
+
+  .tooltip {
+    position: fixed;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: .78rem;
+    pointer-events: none;
+    box-shadow: 0 4px 16px rgba(0,0,0,.18);
+    z-index: 50;
+    display: none;
+    max-width: 230px;
+  }
+  .tooltip b { display: block; margin-bottom: 2px; }
+  .tooltip .tl { color: var(--text-secondary); }
+
+  table.datatable { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  table.datatable th, table.datatable td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--grid); }
+  table.datatable th { color: var(--text-muted); font-weight: 600; }
+  table.datatable td { font-variant-numeric: tabular-nums; }
+  .table-scroll { overflow-x: auto; }
+
+  .empty-state { color: var(--text-muted); font-size: .85rem; text-align: center; padding: 24px 8px; }
+
+  dialog {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface-1);
+    color: var(--text-primary);
+    max-width: min(420px, 92vw);
+    width: 100%;
+    padding: 16px;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog img { width: 100%; border-radius: 10px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: .85rem; margin-top: 10px; }
+  .kv .k { color: var(--text-muted); }
+</style>
+
+<header>
+  <h1>Under-Eye Tracker</h1>
+  <p>Daily photos &amp; habits vs. puffiness — data stays on this device</p>
+</header>
+
+<main>
+  <!-- ══════════ TODAY / ENTRY ══════════ -->
+  <section id="view-today" class="active">
+    <div class="card">
+      <label class="fieldlabel" for="f-date">Date</label>
+      <input type="date" id="f-date">
+
+      <label class="fieldlabel">Photo</label>
+      <div class="photo-box" id="photoBox" role="button" tabindex="0" aria-label="Add photo">
+        <span style="font-size:1.6rem">📷</span>
+        <span style="font-size:.82rem">Tap to take / choose a photo</span>
+      </div>
+      <input type="file" id="f-photo" accept="image/*" capture="user" hidden>
+      <div class="photo-actions" id="photoActions" hidden>
+        <button class="btn small" id="retakeBtn" type="button">Retake</button>
+        <button class="btn small danger" id="removePhotoBtn" type="button">Remove</button>
+      </div>
+
+      <label class="fieldlabel">Puffiness this morning (0 = none, 10 = worst)</label>
+      <div class="slider-row">
+        <input type="range" id="f-puff" min="0" max="10" step="1" value="5">
+        <span class="slider-val" id="puffVal">5</span>
+      </div>
+
+      <label class="fieldlabel">Minoxidil applied</label>
+      <div class="seg" id="f-minox" data-value="none">
+        <button type="button" data-v="none">None</button>
+        <button type="button" data-v="morning">Morning</button>
+        <button type="button" data-v="night">Night</button>
+        <button type="button" data-v="both">Both</button>
+      </div>
+
+      <label class="fieldlabel">Other products used (tap all that apply)</label>
+      <div class="seg" id="f-products">
+        <button type="button" class="chip" data-v="retinol">Retinol</button>
+        <button type="button" class="chip" data-v="niacinamide">Niacinamide</button>
+        <button type="button" class="chip" data-v="caffeine">Caffeine cream</button>
+        <button type="button" class="chip" data-v="vitc">Vitamin C</button>
+        <button type="button" class="chip" data-v="ha">Hyaluronic acid</button>
+      </div>
+      <input type="text" id="f-products-other" placeholder="Anything else? (comma-separated)" style="margin-top:8px">
+
+      <label class="fieldlabel">Alcohol that evening</label>
+      <div class="seg" id="f-alcohol" data-value="none">
+        <button type="button" data-v="none">None</button>
+        <button type="button" data-v="light">1–2 drinks</button>
+        <button type="button" data-v="heavy">3+ drinks</button>
+      </div>
+
+      <label class="fieldlabel">Sleep (hours)</label>
+      <input type="number" id="f-sleep" min="0" max="16" step="0.5" placeholder="e.g. 7.5" inputmode="decimal">
+
+      <label class="fieldlabel">How you felt going to bed</label>
+      <div class="seg" id="f-mood" data-value="">
+        <button type="button" data-v="stressed">😖 Stressed</button>
+        <button type="button" data-v="meh">😐 Meh</button>
+        <button type="button" data-v="calm">🙂 Calm</button>
+        <button type="button" data-v="great">😄 Great</button>
+      </div>
+
+      <label class="fieldlabel" for="f-notes">Notes</label>
+      <textarea id="f-notes" placeholder="Salty dinner, late screen time, new pillow…"></textarea>
+
+      <div style="margin-top:16px">
+        <button class="btn primary" id="saveBtn" type="button">Save entry</button>
+        <div class="savedmsg" id="savedMsg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ CALENDAR ══════════ -->
+  <section id="view-calendar">
+    <div class="card">
+      <div class="cal-head">
+        <button class="btn small" id="calPrev" type="button" aria-label="Previous month">‹</button>
+        <h2 id="calTitle"></h2>
+        <button class="btn small" id="calNext" type="button" aria-label="Next month">›</button>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <p class="hint">Tap a day to view it, or tap an empty day to add an entry for that date.</p>
+    </div>
+  </section>
+
+  <!-- ══════════ TRENDS ══════════ -->
+  <section id="view-trends">
+    <div class="card">
+      <h2>Puffiness over time</h2>
+      <div class="seg" id="rangeSeg" data-value="30" style="margin-bottom:10px">
+        <button type="button" data-v="14">14 days</button>
+        <button type="button" data-v="30" class="on">30 days</button>
+        <button type="button" data-v="90">90 days</button>
+        <button type="button" data-v="all">All</button>
+      </div>
+      <div class="chart-wrap" id="lineChartWrap"></div>
+    </div>
+
+    <div class="card">
+      <h2>Average puffiness: with vs without each habit</h2>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--series-1)"></span>Days <b>with</b> the habit</span>
+        <span><span class="sw" style="background:var(--series-2)"></span>Days <b>without</b></span>
+      </div>
+      <div id="factorBars"></div>
+      <p class="hint">Averages of your next-morning puffiness score. Needs at least 2 days on each side of a habit to show. This shows patterns, not proof — the more days you log, the more trustworthy it gets.</p>
+    </div>
+
+    <div class="card">
+      <h2>All entries (table)</h2>
+      <div class="table-scroll"><table class="datatable" id="dataTable"></table></div>
+    </div>
+  </section>
+
+  <!-- ══════════ DATA ══════════ -->
+  <section id="view-data">
+    <div class="card">
+      <h2>Backup &amp; restore</h2>
+      <p class="hint" style="margin-bottom:12px">Everything is stored only in this browser. Export a backup file regularly so you don't lose your history if the browser data is cleared.</p>
+      <button class="btn" id="exportBtn" type="button">⬇ Export backup (with photos)</button>
+      <div style="height:8px"></div>
+      <button class="btn" id="importBtn" type="button">⬆ Import backup</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+      <div class="savedmsg" id="dataMsg"></div>
+    </div>
+    <div class="card">
+      <h2>About</h2>
+      <p class="hint">Log an entry each morning: rate your under-eye puffiness, snap a photo in the same light and angle if you can, and record what you did the evening before. After a couple of weeks the Trends tab will start showing which habits line up with better or worse mornings.</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-view="today" class="on"><span class="ico">✏️</span>Log</button>
+  <button data-view="calendar"><span class="ico">📅</span>Calendar</button>
+  <button data-view="trends"><span class="ico">📈</span>Trends</button>
+  <button data-view="data"><span class="ico">💾</span>Data</button>
+</nav>
+
+<div class="tooltip" id="tooltip"></div>
+
+<dialog id="dayDialog">
+  <div id="dayDialogBody"></div>
+  <div style="display:flex; gap:8px; margin-top:14px">
+    <button class="btn small" id="dlgEdit" type="button">Edit</button>
+    <button class="btn small danger" id="dlgDelete" type="button">Delete</button>
+    <span style="flex:1"></span>
+    <button class="btn small" id="dlgClose" type="button">Close</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+
+/* ───────────────────────── storage (IndexedDB) ───────────────────────── */
+const DB_NAME = 'undereye-tracker', STORE = 'entries';
+let db;
+
+function openDB() {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open(DB_NAME, 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore(STORE, { keyPath: 'date' });
+    rq.onsuccess = () => { db = rq.result; res(); };
+    rq.onerror = () => rej(rq.error);
+  });
+}
+const tx = mode => db.transaction(STORE, mode).objectStore(STORE);
+const idb = rq => new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
+
+const putEntry = e => idb(tx('readwrite').put(e));
+const getEntry = d => idb(tx('readonly').get(d));
+const delEntry = d => idb(tx('readwrite').delete(d));
+const allEntries = async () => (await idb(tx('readonly').getAll())).sort((a, b) => a.date < b.date ? -1 : 1);
+
+/* ───────────────────────── helpers ───────────────────────── */
+const $ = s => document.querySelector(s);
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const fmtDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+const MOOD_LABEL = { stressed: '😖 Stressed', meh: '😐 Meh', calm: '🙂 Calm', great: '😄 Great' };
+const ALC_LABEL = { none: 'None', light: '1–2 drinks', heavy: '3+ drinks' };
+const MINOX_LABEL = { none: 'None', morning: 'Morning', night: 'Night', both: 'Morning + night' };
+const PRODUCT_LABEL = { retinol: 'Retinol', niacinamide: 'Niacinamide', caffeine: 'Caffeine cream', vitc: 'Vitamin C', ha: 'Hyaluronic acid' };
+const productName = p => PRODUCT_LABEL[p] || p;
+
+/* downscale a photo file to a JPEG blob (max 1200px edge) */
+function processPhoto(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 1200, scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error('photo failed')), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('not an image')); };
+    img.src = url;
+  });
+}
+
+/* ───────────────────────── segmented controls ───────────────────────── */
+function initSeg(el, onChange) {
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const multi = b.classList.contains('chip');
+    if (multi) { b.classList.toggle('on'); }
+    else {
+      el.querySelectorAll('button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      el.dataset.value = b.dataset.v;
+    }
+    if (onChange) onChange();
+  });
+}
+function setSeg(el, value) {
+  el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === value));
+  el.dataset.value = value;
+}
+function setChips(el, values) {
+  el.querySelectorAll('button').forEach(b => b.classList.toggle('on', values.includes(b.dataset.v)));
+}
+const chipValues = el => [...el.querySelectorAll('button.on')].map(b => b.dataset.v);
+
+/* ───────────────────────── entry form ───────────────────────── */
+let currentPhotoBlob = null;
+
+function renderPhotoPreview() {
+  const box = $('#photoBox');
+  box.innerHTML = '';
+  if (currentPhotoBlob) {
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(currentPhotoBlob);
+    box.appendChild(img);
+    $('#photoActions').hidden = false;
+  } else {
+    box.innerHTML = '<span style="font-size:1.6rem">📷</span><span style="font-size:.82rem">Tap to take / choose a photo</span>';
+    $('#photoActions').hidden = true;
+  }
+}
+
+async function loadForm(date) {
+  $('#f-date').value = date;
+  const e = await getEntry(date);
+  currentPhotoBlob = e?.photo || null;
+  renderPhotoPreview();
+  $('#f-puff').value = e?.puffiness ?? 5;
+  $('#puffVal').textContent = $('#f-puff').value;
+  setSeg($('#f-minox'), e?.minoxidil || 'none');
+  setSeg($('#f-alcohol'), e?.alcohol || 'none');
+  setSeg($('#f-mood'), e?.mood || '');
+  const known = Object.keys(PRODUCT_LABEL);
+  const prods = e?.products || [];
+  setChips($('#f-products'), prods.filter(p => known.includes(p)));
+  $('#f-products-other').value = prods.filter(p => !known.includes(p)).join(', ');
+  $('#f-sleep').value = e?.sleep ?? '';
+  $('#f-notes').value = e?.notes || '';
+  $('#savedMsg').textContent = '';
+}
+
+async function saveForm() {
+  const date = $('#f-date').value;
+  if (!date) { alert('Pick a date first'); return; }
+  const other = $('#f-products-other').value.split(',').map(s => s.trim()).filter(Boolean);
+  const entry = {
+    date,
+    photo: currentPhotoBlob,
+    puffiness: Number($('#f-puff').value),
+    minoxidil: $('#f-minox').dataset.value || 'none',
+    products: [...chipValues($('#f-products')), ...other],
+    alcohol: $('#f-alcohol').dataset.value || 'none',
+    sleep: $('#f-sleep').value === '' ? null : Number($('#f-sleep').value),
+    mood: $('#f-mood').dataset.value || null,
+    notes: $('#f-notes').value.trim(),
+    savedAt: Date.now(),
+  };
+  await putEntry(entry);
+  const msg = $('#savedMsg');
+  msg.textContent = '✓ Saved';
+  setTimeout(() => { msg.textContent = ''; }, 2000);
+  renderCalendar();
+  renderTrends();
+}
+
+/* ───────────────────────── calendar ───────────────────────── */
+let calYear, calMonth; // 0-based month
+
+async function renderCalendar() {
+  const grid = $('#calGrid');
+  const first = new Date(calYear, calMonth, 1);
+  $('#calTitle').textContent = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+  const entries = await allEntries();
+  const byDate = Object.fromEntries(entries.map(e => [e.date, e]));
+
+  grid.innerHTML = '';
+  for (const d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+    const el = document.createElement('div');
+    el.className = 'cal-dow'; el.textContent = d;
+    grid.appendChild(el);
+  }
+  const lead = (first.getDay() + 6) % 7; // Monday-first
+  for (let i = 0; i < lead; i++) {
+    const el = document.createElement('div');
+    el.className = 'cal-cell empty';
+    grid.appendChild(el);
+  }
+  const days = new Date(calYear, calMonth + 1, 0).getDate();
+  const tday = todayStr();
+  for (let d = 1; d <= days; d++) {
+    const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const e = byDate[iso];
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'cal-cell' + (iso === tday ? ' today' : '') + (e?.photo ? ' has-photo' : '');
+    cell.setAttribute('aria-label', iso);
+    if (e?.photo) {
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(e.photo);
+      cell.appendChild(img);
+    }
+    const num = document.createElement('span');
+    num.className = 'dnum'; num.textContent = d;
+    cell.appendChild(num);
+    if (e) {
+      const sc = document.createElement('span');
+      sc.className = 'score'; sc.textContent = e.puffiness;
+      cell.appendChild(sc);
+    }
+    cell.addEventListener('click', () => e ? openDayDialog(e) : gotoEntry(iso));
+    grid.appendChild(cell);
+  }
+}
+
+function gotoEntry(date) {
+  loadForm(date);
+  switchView('today');
+}
+
+function openDayDialog(e) {
+  const body = $('#dayDialogBody');
+  body.innerHTML = '';
+  const h = document.createElement('h2');
+  h.style.cssText = 'margin:0 0 8px;font-size:1rem';
+  h.textContent = fmtDate(e.date);
+  body.appendChild(h);
+  if (e.photo) {
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(e.photo);
+    body.appendChild(img);
+  }
+  const kv = document.createElement('div');
+  kv.className = 'kv';
+  const row = (k, v) => { if (v == null || v === '') return; kv.insertAdjacentHTML('beforeend', `<span class="k">${k}</span><span></span>`); kv.lastElementChild.textContent = v; };
+  row('Puffiness', `${e.puffiness} / 10`);
+  row('Minoxidil', MINOX_LABEL[e.minoxidil]);
+  row('Products', (e.products || []).map(productName).join(', ') || '—');
+  row('Alcohol', ALC_LABEL[e.alcohol]);
+  row('Sleep', e.sleep != null ? `${e.sleep} h` : null);
+  row('Mood', e.mood ? MOOD_LABEL[e.mood] : null);
+  row('Notes', e.notes || null);
+  body.appendChild(kv);
+  const dlg = $('#dayDialog');
+  dlg.dataset.date = e.date;
+  dlg.showModal();
+}
+
+/* ───────────────────────── trends: line chart ───────────────────────── */
+async function renderTrends() {
+  const entries = await allEntries();
+  renderLineChart(entries);
+  renderFactorBars(entries);
+  renderTable(entries);
+}
+
+function renderLineChart(entries) {
+  const wrap = $('#lineChartWrap');
+  const range = $('#rangeSeg').dataset.value || '30';
+  let data = entries.filter(e => e.puffiness != null);
+  if (range !== 'all') {
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - Number(range));
+    const cs = cutoff.toISOString().slice(0, 10);
+    data = data.filter(e => e.date >= cs);
+  }
+  if (data.length < 2) {
+    wrap.innerHTML = '<div class="empty-state">Log at least 2 days to see your trend line.</div>';
+    return;
+  }
+
+  const W = Math.max(320, Math.min(600, data.length * 28)), H = 220;
+  const padL = 26, padR = 12, padT = 12, padB = 26;
+  const t0 = new Date(data[0].date + 'T12:00:00').getTime();
+  const t1 = new Date(data[data.length - 1].date + 'T12:00:00').getTime();
+  const x = e => t1 === t0 ? padL : padL + (new Date(e.date + 'T12:00:00').getTime() - t0) / (t1 - t0) * (W - padL - padR);
+  const y = v => padT + (1 - v / 10) * (H - padT - padB);
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width', '100%');
+  svg.style.minWidth = '300px';
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Puffiness score by day');
+
+  // gridlines at 0, 5, 10
+  for (const v of [0, 5, 10]) {
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', padL); line.setAttribute('x2', W - padR);
+    line.setAttribute('y1', y(v)); line.setAttribute('y2', y(v));
+    line.setAttribute('stroke', v === 0 ? 'var(--baseline)' : 'var(--grid)');
+    line.setAttribute('stroke-width', '1');
+    svg.appendChild(line);
+    const lbl = document.createElementNS(ns, 'text');
+    lbl.setAttribute('x', padL - 6); lbl.setAttribute('y', y(v) + 3);
+    lbl.setAttribute('text-anchor', 'end');
+    lbl.setAttribute('font-size', '10'); lbl.setAttribute('fill', 'var(--text-muted)');
+    lbl.textContent = v;
+    svg.appendChild(lbl);
+  }
+  // x labels: first & last date
+  for (const [e, anchor] of [[data[0], 'start'], [data[data.length - 1], 'end']]) {
+    const lbl = document.createElementNS(ns, 'text');
+    lbl.setAttribute('x', x(e)); lbl.setAttribute('y', H - 8);
+    lbl.setAttribute('text-anchor', anchor);
+    lbl.setAttribute('font-size', '10'); lbl.setAttribute('fill', 'var(--text-muted)');
+    lbl.textContent = fmtDate(e.date);
+    svg.appendChild(lbl);
+  }
+
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', data.map((e, i) => `${i ? 'L' : 'M'}${x(e).toFixed(1)},${y(e.puffiness).toFixed(1)}`).join(''));
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'var(--series-1)');
+  path.setAttribute('stroke-width', '2');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+
+  const tip = $('#tooltip');
+  for (const e of data) {
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', x(e)); dot.setAttribute('cy', y(e.puffiness));
+    dot.setAttribute('r', '4');
+    dot.setAttribute('fill', 'var(--series-1)');
+    dot.setAttribute('stroke', 'var(--surface-1)');
+    dot.setAttribute('stroke-width', '2');
+    const hit = document.createElementNS(ns, 'circle'); // bigger hover target
+    hit.setAttribute('cx', x(e)); hit.setAttribute('cy', y(e.puffiness));
+    hit.setAttribute('r', '12'); hit.setAttribute('fill', 'transparent');
+    const show = ev => {
+      const bits = [];
+      if (e.minoxidil && e.minoxidil !== 'none') bits.push('Minoxidil: ' + MINOX_LABEL[e.minoxidil]);
+      if (e.alcohol && e.alcohol !== 'none') bits.push('Alcohol: ' + ALC_LABEL[e.alcohol]);
+      if (e.sleep != null) bits.push(e.sleep + ' h sleep');
+      if ((e.products || []).length) bits.push(e.products.map(productName).join(', '));
+      tip.innerHTML = `<b></b><span class="tl"></span>`;
+      tip.querySelector('b').textContent = `${fmtDate(e.date)} — puffiness ${e.puffiness}/10`;
+      tip.querySelector('.tl').textContent = bits.join(' · ') || 'No habits logged';
+      tip.style.display = 'block';
+      const px = Math.min(ev.clientX + 12, window.innerWidth - 240);
+      tip.style.left = px + 'px';
+      tip.style.top = (ev.clientY - 10) + 'px';
+    };
+    hit.addEventListener('pointermove', show);
+    hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+    svg.appendChild(dot);
+    svg.appendChild(hit);
+  }
+  svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+
+  wrap.innerHTML = '';
+  wrap.appendChild(svg);
+}
+
+/* ───────────────────────── trends: factor comparison ───────────────────────── */
+function renderFactorBars(entries) {
+  const box = $('#factorBars');
+  const data = entries.filter(e => e.puffiness != null);
+
+  const factors = [
+    { name: 'Minoxidil (any)', has: e => e.minoxidil && e.minoxidil !== 'none' },
+    { name: 'Alcohol (any)', has: e => e.alcohol && e.alcohol !== 'none' },
+    { name: 'Sleep under 7 h', has: e => e.sleep != null && e.sleep < 7, onlyIf: e => e.sleep != null },
+    { name: 'Stressed at bedtime', has: e => e.mood === 'stressed', onlyIf: e => !!e.mood },
+  ];
+  // add a factor per product that appears in the data
+  const seen = new Set();
+  for (const e of data) for (const p of e.products || []) seen.add(p);
+  for (const p of seen) factors.push({ name: productName(p), has: e => (e.products || []).includes(p) });
+
+  box.innerHTML = '';
+  let shown = 0;
+  const avg = a => a.reduce((s, e) => s + e.puffiness, 0) / a.length;
+
+  for (const f of factors) {
+    const pool = f.onlyIf ? data.filter(f.onlyIf) : data;
+    const withF = pool.filter(f.has), without = pool.filter(e => !f.has(e));
+    if (withF.length < 2 || without.length < 2) continue;
+    shown++;
+    const aw = avg(withF), ao = avg(without);
+    const row = document.createElement('div');
+    row.className = 'facbar-row';
+    const mk = (label, val, n, color) => `
+      <div class="facbar">
+        <span class="who">${label}</span>
+        <div class="track"><div class="fill" style="width:${(val / 10 * 100).toFixed(1)}%;background:${color}"></div></div>
+        <span class="val">${val.toFixed(1)} (${n}d)</span>
+      </div>`;
+    row.innerHTML = `<div class="fac-name"></div>` +
+      mk('with', aw, withF.length, 'var(--series-1)') +
+      mk('without', ao, without.length, 'var(--series-2)');
+    row.querySelector('.fac-name').textContent = f.name;
+    box.appendChild(row);
+  }
+  if (!shown) box.innerHTML = '<div class="empty-state">Not enough data yet — comparisons appear once you have a few days with and without each habit.</div>';
+}
+
+/* ───────────────────────── trends: table ───────────────────────── */
+function renderTable(entries) {
+  const t = $('#dataTable');
+  if (!entries.length) { t.innerHTML = '<tr><td class="empty-state">No entries yet.</td></tr>'; return; }
+  t.innerHTML = '<tr><th>Date</th><th>Puff.</th><th>Minox.</th><th>Alcohol</th><th>Sleep</th><th>Mood</th><th>Products</th></tr>';
+  for (const e of [...entries].reverse()) {
+    const tr = document.createElement('tr');
+    const cells = [
+      e.date, e.puffiness, MINOX_LABEL[e.minoxidil] || '—', ALC_LABEL[e.alcohol] || '—',
+      e.sleep != null ? e.sleep + 'h' : '—', e.mood ? MOOD_LABEL[e.mood] : '—',
+      (e.products || []).map(productName).join(', ') || '—',
+    ];
+    for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
+    t.appendChild(tr);
+  }
+}
+
+/* ───────────────────────── export / import ───────────────────────── */
+const blobToDataURL = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+async function dataURLToBlob(u) { return (await fetch(u)).blob(); }
+
+async function exportData() {
+  const entries = await allEntries();
+  const out = [];
+  for (const e of entries) out.push({ ...e, photo: e.photo ? await blobToDataURL(e.photo) : null });
+  const blob = new Blob([JSON.stringify({ app: 'undereye-tracker', version: 1, exported: new Date().toISOString(), entries: out })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `undereye-backup-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $('#dataMsg').textContent = `✓ Exported ${out.length} entries`;
+}
+
+async function importData(file) {
+  try {
+    const j = JSON.parse(await file.text());
+    if (j.app !== 'undereye-tracker' || !Array.isArray(j.entries)) throw new Error('Not a tracker backup file');
+    let n = 0;
+    for (const e of j.entries) {
+      await putEntry({ ...e, photo: e.photo ? await dataURLToBlob(e.photo) : null });
+      n++;
+    }
+    $('#dataMsg').textContent = `✓ Imported ${n} entries`;
+    renderCalendar(); renderTrends(); loadForm($('#f-date').value || todayStr());
+  } catch (err) {
+    $('#dataMsg').textContent = '✗ ' + err.message;
+  }
+}
+
+/* ───────────────────────── navigation ───────────────────────── */
+function switchView(name) {
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('active', s.id === 'view-' + name));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === name));
+  if (name === 'calendar') renderCalendar();
+  if (name === 'trends') renderTrends();
+  window.scrollTo(0, 0);
+}
+
+/* ───────────────────────── wire-up ───────────────────────── */
+(async function init() {
+  await openDB();
+
+  const now = new Date();
+  calYear = now.getFullYear(); calMonth = now.getMonth();
+
+  document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+
+  initSeg($('#f-minox')); initSeg($('#f-alcohol')); initSeg($('#f-mood')); initSeg($('#f-products'));
+  initSeg($('#rangeSeg'), () => renderTrends());
+
+  $('#f-puff').addEventListener('input', () => { $('#puffVal').textContent = $('#f-puff').value; });
+  $('#f-date').addEventListener('change', () => loadForm($('#f-date').value));
+
+  $('#photoBox').addEventListener('click', () => $('#f-photo').click());
+  $('#photoBox').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') $('#f-photo').click(); });
+  $('#retakeBtn').addEventListener('click', () => $('#f-photo').click());
+  $('#removePhotoBtn').addEventListener('click', () => { currentPhotoBlob = null; renderPhotoPreview(); });
+  $('#f-photo').addEventListener('change', async () => {
+    const f = $('#f-photo').files[0];
+    if (!f) return;
+    try { currentPhotoBlob = await processPhoto(f); renderPhotoPreview(); }
+    catch { alert("Couldn't read that photo — try another one."); }
+    $('#f-photo').value = '';
+  });
+
+  $('#saveBtn').addEventListener('click', saveForm);
+
+  $('#calPrev').addEventListener('click', () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); });
+  $('#calNext').addEventListener('click', () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); });
+
+  $('#dlgClose').addEventListener('click', () => $('#dayDialog').close());
+  $('#dlgEdit').addEventListener('click', () => { $('#dayDialog').close(); gotoEntry($('#dayDialog').dataset.date); });
+  $('#dlgDelete').addEventListener('click', async () => {
+    const d = $('#dayDialog').dataset.date;
+    if (confirm('Delete the entry for ' + d + '?')) {
+      await delEntry(d);
+      $('#dayDialog').close();
+      renderCalendar(); renderTrends();
+      if ($('#f-date').value === d) loadForm(d);
+    }
+  });
+
+  $('#exportBtn').addEventListener('click', exportData);
+  $('#importBtn').addEventListener('click', () => $('#importFile').click());
+  $('#importFile').addEventListener('change', () => { const f = $('#importFile').files[0]; if (f) importData(f); $('#importFile').value = ''; });
+
+  await loadForm(todayStr());
+})();
+</script>
